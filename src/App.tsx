@@ -1432,11 +1432,11 @@ function InvitationPasswordSetup() {
   return (
     <main className="owner-page">
       <section className="owner-panel">
-        <p className="eyebrow">PARTNER ADMINISTRATOR</p>
+        <p className="eyebrow">MATHRUSHREE ACCOUNT SECURITY</p>
         <h1>Set your password</h1>
         <p>
-          Create a password for your Mathrushree partner administrator account.
-        </p>
+  Create or update your password for your Mathrushree account.
+</p>
 
         <form onSubmit={setAccountPassword}>
           <label>
@@ -2203,6 +2203,7 @@ function PartnerDashboard({ businessId }: { businessId: string }) {
 }
 
 
+
 function OwnerGate() {
   const [checking, setChecking] = useState(true);
   const [authorized, setAuthorized] = useState(false);
@@ -2223,8 +2224,11 @@ function OwnerGate() {
         const authType =
           hashParams.get("type") || queryParams.get("type");
 
+        // Supabase PKCE callbacks commonly return a ?code= parameter.
         const isPasswordSetup =
-          authType === "invite" || authType === "recovery";
+          authType === "invite" ||
+          authType === "recovery" ||
+          queryParams.has("code");
 
         const {
           data: { session },
@@ -2241,6 +2245,15 @@ function OwnerGate() {
           return;
         }
 
+        // Handle invitation and password recovery before checking account role.
+        if (isPasswordSetup) {
+          if (active) {
+            setPasswordSetup(true);
+            setChecking(false);
+          }
+          return;
+        }
+
         const businessId = session.user.user_metadata?.business_id;
 
         if (typeof businessId === "string" && businessId.length > 0) {
@@ -2250,12 +2263,13 @@ function OwnerGate() {
             });
 
           if (adminError || isAdmin !== true) {
-            throw new Error("Partner administrator access could not be verified.");
+            throw new Error(
+              "Partner administrator access could not be verified."
+            );
           }
 
           if (active) {
             setPartnerBusinessId(businessId);
-            setPasswordSetup(isPasswordSetup);
             setChecking(false);
           }
           return;
@@ -2265,7 +2279,9 @@ function OwnerGate() {
           await supabase.rpc("is_current_user_business_owner");
 
         if (ownerError || isOwner !== true) {
-          throw new Error("Platform owner access could not be verified.");
+          throw new Error(
+            "Platform owner access could not be verified."
+          );
         }
 
         if (active) {
@@ -2300,12 +2316,18 @@ function OwnerGate() {
   if (invalidAccount) {
     return (
       <main className="owner-page">
-        <p>Account verification failed. Please contact the platform owner.</p>
+        <p>
+          Your invitation or password reset link is invalid or expired.
+          Please request a new link.
+        </p>
+        <a className="primary-button" href="/owner">
+          Return to sign in
+        </a>
       </main>
     );
   }
 
-  if (partnerBusinessId && passwordSetup) {
+  if (passwordSetup) {
     return <InvitationPasswordSetup />;
   }
 
