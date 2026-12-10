@@ -2204,6 +2204,7 @@ function PartnerDashboard({ businessId }: { businessId: string }) {
 
 
 
+
 function OwnerGate() {
   const [checking, setChecking] = useState(true);
   const [authorized, setAuthorized] = useState(false);
@@ -2213,23 +2214,21 @@ function OwnerGate() {
 
   useEffect(() => {
     let active = true;
+    let recoveryMode = false;
+
+    const hashParams = new URLSearchParams(
+      window.location.hash.replace(/^#/, "")
+    );
+    const queryParams = new URLSearchParams(window.location.search);
+
+    const authType =
+      hashParams.get("type") || queryParams.get("type");
+
+    recoveryMode =
+      authType === "invite" || authType === "recovery";
 
     async function checkAccess() {
       try {
-        const hashParams = new URLSearchParams(
-          window.location.hash.replace(/^#/, "")
-        );
-        const queryParams = new URLSearchParams(window.location.search);
-
-        const authType =
-          hashParams.get("type") || queryParams.get("type");
-
-        // Supabase PKCE callbacks commonly return a ?code= parameter.
-        const isPasswordSetup =
-          authType === "invite" ||
-          authType === "recovery" ||
-          queryParams.has("code");
-
         const {
           data: { session },
           error: sessionError,
@@ -2240,13 +2239,12 @@ function OwnerGate() {
         if (!session) {
           if (active) {
             setChecking(false);
-            setInvalidAccount(isPasswordSetup);
+            setInvalidAccount(recoveryMode);
           }
           return;
         }
 
-        // Handle invitation and password recovery before checking account role.
-        if (isPasswordSetup) {
+        if (recoveryMode) {
           if (active) {
             setPasswordSetup(true);
             setChecking(false);
@@ -2263,9 +2261,7 @@ function OwnerGate() {
             });
 
           if (adminError || isAdmin !== true) {
-            throw new Error(
-              "Partner administrator access could not be verified."
-            );
+            throw new Error("Partner administrator access could not be verified.");
           }
 
           if (active) {
@@ -2279,9 +2275,7 @@ function OwnerGate() {
           await supabase.rpc("is_current_user_business_owner");
 
         if (ownerError || isOwner !== true) {
-          throw new Error(
-            "Platform owner access could not be verified."
-          );
+          throw new Error("Platform owner access could not be verified.");
         }
 
         if (active) {
@@ -2298,10 +2292,23 @@ function OwnerGate() {
       }
     }
 
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+
+      if (event === "PASSWORD_RECOVERY" && session) {
+        recoveryMode = true;
+        setPasswordSetup(true);
+        setChecking(false);
+      }
+    });
+
     void checkAccess();
 
     return () => {
       active = false;
+      subscription.unsubscribe();
     };
   }, []);
 
@@ -2317,12 +2324,9 @@ function OwnerGate() {
     return (
       <main className="owner-page">
         <p>
-          Your invitation or password reset link is invalid or expired.
-          Please request a new link.
+          Account verification failed. Please request a new password reset
+          link or contact the platform owner.
         </p>
-        <a className="primary-button" href="/owner">
-          Return to sign in
-        </a>
       </main>
     );
   }
@@ -2341,6 +2345,7 @@ function OwnerGate() {
 
   return <OwnerLogin />;
 }
+
 
 
 type TravelBusiness = {
