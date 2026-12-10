@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 import "./App.css";
 import LocationPicker, {
@@ -20,6 +20,8 @@ function App() {
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [heroScroll, setHeroScroll] = useState(0);
   const [error, setError] = useState("");
   const [tripKind, setTripKind] = useState("one_way");
   const [submitting, setSubmitting] = useState(false);
@@ -33,6 +35,32 @@ const [selectedPickupLocation, setSelectedPickupLocation] =
 const [selectedDestinationLocation, setSelectedDestinationLocation] =
   useState<SelectedLocation | null>(null);
 
+
+  useEffect(() => {
+    const onScroll = () => setHeroScroll(Math.min(window.scrollY * 0.12, 48));
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const elements = document.querySelectorAll<HTMLElement>("[data-reveal]");
+    if (!("IntersectionObserver" in window)) {
+      elements.forEach((element) => element.classList.add("is-visible"));
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.16, rootMargin: "0px 0px -45px 0px" });
+
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     async function loadVehicles() {
@@ -63,29 +91,27 @@ const [selectedDestinationLocation, setSelectedDestinationLocation] =
 
   return (
     <main>
-      <header className="site-header">
-        <a className="brand" href="#home">
+      <header className="site-header nature-header">
+        <a className="brand" href="#home" aria-label="Mathrushree Tours and Travels home">
           <span className="brand-mark">M</span>
-          <span>
-            <strong>Mathrushree</strong>
-            <small>TOURS &amp; TRAVELS</small>
-          </span>
+          <span><strong>Mathrushree</strong><small>TOURS &amp; TRAVELS</small></span>
         </a>
-
-        <nav aria-label="Main navigation">
-          <a href="#home">Home</a>
-          <a href="#vehicles">Our Vehicle</a>
-          <a href="#booking">Plan a Trip</a>
-          <a href="#track-booking">Track Booking</a>
+        <button className="mobile-menu-toggle" type="button"
+          aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"}
+          aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)}>
+          <span /><span /><span />
+        </button>
+        <nav className={mobileMenuOpen ? "main-nav is-open" : "main-nav"} aria-label="Main navigation">
+          <a href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
+          <a href="#destinations" onClick={() => setMobileMenuOpen(false)}>Destinations</a>
+          <a href="#vehicles" onClick={() => setMobileMenuOpen(false)}>Our Vehicle</a>
+          <a href="#booking" onClick={() => setMobileMenuOpen(false)}>Plan a Trip</a>
+          <a href="#track-booking" onClick={() => setMobileMenuOpen(false)}>Track Booking</a>
         </nav>
-
-        <a className="header-action" href="#booking">
-          Plan Your Journey ↗
-        </a>
+        <a className="header-action" href="#booking"><span aria-hidden="true">↗</span> Book Your Journey</a>
       </header>
 
-
-<section className="hero" id="home">
+      <section className="hero nature-hero" id="home" style={{ "--hero-shift": `${heroScroll}px` } as CSSProperties & { "--hero-shift": string }}>
 
 
   <div className="hero-content">
@@ -130,7 +156,7 @@ const [selectedDestinationLocation, setSelectedDestinationLocation] =
   </div>
 </section>
 
-      <section className="intro section" id="vehicles">
+      <section className="intro section" id="vehicles" data-reveal>
         <div>
           <p className="eyebrow">TRAVEL AT YOUR PACE</p>
           <h2>Travel comfortably.<br />Explore freely.</h2>
@@ -148,7 +174,24 @@ const [selectedDestinationLocation, setSelectedDestinationLocation] =
         </div>
       </section>
 
-      <section className="fleet section">
+      <section className="destinations-section section" id="destinations" data-reveal>
+        <div className="destination-heading" data-reveal>
+          <div><p className="eyebrow">THE LANDSCAPES AWAIT</p><h2>Find your way<br />to somewhere beautiful.</h2></div>
+          <p className="destination-intro">From mist-covered hills to heritage towns, discover the places that make Karnataka worth exploring.</p>
+        </div>
+        <div className="destination-grid">
+          <a className="destination-card destination-coorg" data-reveal href="#booking"><span className="destination-index">01 / HILL COUNTRY</span><span className="destination-copy"><strong>Coorg</strong><small>Rain-washed roads · Coffee estates</small></span><span className="destination-arrow">↗</span></a>
+          <a className="destination-card destination-jog" data-reveal href="#booking"><span className="destination-index">02 / WATER &amp; WILDERNESS</span><span className="destination-copy"><strong>Jog Falls</strong><small>Waterfalls · Western Ghats</small></span><span className="destination-arrow">↗</span></a>
+          <a className="destination-card destination-hampi" data-reveal href="#booking"><span className="destination-index">03 / LIVING HERITAGE</span><span className="destination-copy"><strong>Hampi</strong><small>Ancient ruins · Open landscapes</small></span><span className="destination-arrow">↗</span></a>
+          <a className="destination-card destination-chikmagalur" data-reveal href="#booking"><span className="destination-index">04 / MOUNTAIN ESCAPE</span><span className="destination-copy"><strong>Chikmagalur</strong><small>Green peaks · Quiet drives</small></span><span className="destination-arrow">↗</span></a>
+        </div>
+        <div className="destination-footnote" data-reveal>
+          <span>CURATED ROUTES · SOUTHWEST KARNATAKA</span>
+          <span className="destination-photo-credits">Photography: <a href="https://commons.wikimedia.org/wiki/File:Coorg_view.jpg" target="_blank" rel="noreferrer">Coorg</a> · <a href="https://commons.wikimedia.org/wiki/Category:Jog_Falls" target="_blank" rel="noreferrer">Jog Falls</a> · <a href="https://commons.wikimedia.org/wiki/File:Virupaksha_Temple_and_Chariot_at_Hampi.jpg" target="_blank" rel="noreferrer">Hampi</a> · <a href="https://commons.wikimedia.org/wiki/File:Coffee_plantation_of_Chikkamagaluru.jpg" target="_blank" rel="noreferrer">Chikmagalur</a></span>
+        </div>
+      </section>
+
+      <section className="fleet section" data-reveal>
         <div className="section-heading">
           <p className="eyebrow">OUR VEHICLE</p>
           <h2>Choose your journey.</h2>
@@ -176,7 +219,7 @@ const [selectedDestinationLocation, setSelectedDestinationLocation] =
 
         <div className="vehicle-grid">
           {vehicles.map((vehicle) => (
-  <article className="vehicle-card" key={vehicle.id}>
+  <article className="vehicle-card" key={vehicle.id} data-reveal>
 <div className="vehicle-image-wrap">
   <div className="vehicle-image-blur" />
   <img
@@ -190,7 +233,9 @@ const [selectedDestinationLocation, setSelectedDestinationLocation] =
 
 <div className="vehicle-details">
   <div className="vehicle-brand">
-    <span className="toyota-mark">TOYOTA</span>
+    <span className="toyota-logo" role="img" aria-label="Toyota">
+      <img src="/toyota-7.svg" alt="Toyota emblem" />
+    </span>
     <span className="vehicle-model">
       Innova Type 2 · 2.4 V
     </span>
@@ -234,7 +279,22 @@ const [selectedDestinationLocation, setSelectedDestinationLocation] =
       </section>
 
 
-<section className="booking section" id="booking">
+<section className="reasons-section" id="mathrushree-difference" aria-labelledby="difference-title">
+  <div className="reasons-inner">
+    <div className="reasons-title" data-reveal>
+      <p className="eyebrow">MORE THAN A RIDE · A PROMISE ON EVERY JOURNEY</p>
+      <h2 id="difference-title">The road is yours.<br /><em>We take care of the rest.</em></h2>
+      <p className="reasons-lead">From the first conversation to the final drop-off, every detail is handled with care.</p>
+      <a className="reasons-cta" href="#booking">Plan with confidence <span aria-hidden="true">↗</span></a>
+    </div>
+    <div className="reason-item" data-reveal><span>01 / YOUR JOURNEY, HEARD</span><strong>Plans that start with you.</strong><p>Your route, timing and travel needs are discussed personally — not treated like just another booking.</p></div>
+    <div className="reason-item" data-reveal><span>02 / COMFORT THAT MATTERS</span><strong>Room to travel easy.</strong><p>A dedicated, comfortable Innova for local journeys, family outings and longer road trips.</p></div>
+    <div className="reason-item" data-reveal><span>03 / NO LAST-MINUTE SURPRISES</span><strong>Clarity before confirmation.</strong><p>Availability, trip details and the final fare are discussed with you before your journey is confirmed.</p></div>
+  </div>
+  <div className="reasons-signoff" data-reveal><span>THE MATHRUSHREE WAY</span><span>Thoughtful travel. Every kilometre.</span></div>
+</section>
+
+<section className="booking section nature-booking" id="booking">
   <p className="eyebrow">START PLANNING</p>
   <h2>Where will you go next?</h2>
   <p className="booking-intro">
@@ -243,7 +303,7 @@ const [selectedDestinationLocation, setSelectedDestinationLocation] =
   </p>
 
   <form
-    className="booking-form"
+    className="booking-form booking-form-card"
 
 
 onSubmit={async (event) => {
@@ -580,8 +640,19 @@ onSubmit={async (event) => {
             <small>TOURS &amp; TRAVELS</small>
           </span>
         </a>
-        <p>Travel well. Travel with confidence.</p>
-        <span>© {new Date().getFullYear()} Mathrushree Tours &amp; Travels</span>
+        <div className="footer-contact" aria-label="Contact Mathrushree Tours and Travels">
+          <a href="tel:+917338506960" aria-label="Call Mathrushree at plus 91 73385 06960">
+            <span aria-hidden="true">☎</span> +91 7338506960
+          </a>
+          <a href="https://wa.me/917338506960" target="_blank" rel="noreferrer">
+            <span aria-hidden="true">◉</span> WhatsApp
+          </a>
+          <a href="mailto:shreemathrushreetravels@gmail.com">
+            <span aria-hidden="true">✉</span> shreemathrushreetravels@gmail.com
+          </a>
+        </div>
+        <p className="footer-tagline">Travel well. Travel with confidence.</p>
+        <span className="footer-copyright">© {new Date().getFullYear()} Mathrushree Tours &amp; Travels</span>
       </footer>
     </main>
   );
@@ -1138,7 +1209,7 @@ function getWhatsAppAcknowledgement(booking: any) {
 
   return (
     <main className="owner-page">
-      <section className="owner-dashboard">
+      <section className="owner-dashboard nature-dashboard">
        <div className="owner-brand-heading">
   <h1>Mathrushree</h1>
   <p>TOURS &amp; TRAVELS</p>
@@ -1147,6 +1218,11 @@ function getWhatsAppAcknowledgement(booking: any) {
 <h2 className="owner-dashboard-title">Booking Management</h2>
 <p>Review requests and manage your travel schedule.</p>
 <NotificationCenter />
+        <div className="dashboard-metrics">
+          <article><span>Total requests</span><strong>{bookings.length}</strong><small>All booking enquiries</small></article>
+          <article><span>Awaiting review</span><strong>{pending.length}</strong><small>Require your attention</small></article>
+          <article><span>Confirmed trips</span><strong>{confirmed.length}</strong><small>Approved journeys</small></article>
+        </div>
 
 <details className="owner-admin-tools">
   <summary>Platform Administration</summary>
@@ -1158,7 +1234,7 @@ function getWhatsAppAcknowledgement(booking: any) {
 </details>
 
 
-        <div className="owner-toolbar">
+        <div className="owner-toolbar dashboard-toolbar">
           <span>{pending.length} pending · {confirmed.length} confirmed</span>
           <div className="owner-actions">
             <button className="owner-secondary-button" onClick={() => void loadBookings()}>
@@ -1826,11 +1902,16 @@ function PartnerDashboard({ businessId }: { businessId: string }) {
 
   return (
     <main className="owner-page">
-      <section className="owner-dashboard partner-dashboard">
+      <section className="owner-dashboard partner-dashboard nature-dashboard">
         <p className="eyebrow">MATHRUSHREE TOURS &amp; TRAVELS</p>
 
         <h1>Partner dashboard</h1>
         <NotificationCenter />
+        <div className="dashboard-metrics">
+          <article><span>Total requests</span><strong>{bookings.length}</strong><small>For this business</small></article>
+          <article><span>Awaiting review</span><strong>{pending.length}</strong><small>Require your attention</small></article>
+          <article><span>Confirmed trips</span><strong>{confirmed.length}</strong><small>Approved journeys</small></article>
+        </div>
         {business && (
           <>
             <h2>{business.name}</h2>
