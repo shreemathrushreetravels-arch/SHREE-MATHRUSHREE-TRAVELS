@@ -2252,16 +2252,37 @@ function OwnerGate() {
           return;
         }
 
+        // 1. Check platform-owner access first.
+        const {
+          data: isOwner,
+          error: ownerError,
+        } = await supabase.rpc("is_current_user_business_owner");
+
+        if (ownerError) throw ownerError;
+
+        if (isOwner === true) {
+          if (active) {
+            setAuthorized(true);
+            setChecking(false);
+          }
+          return;
+        }
+
+        // 2. If not a platform owner, check partner access.
         const businessId = session.user.user_metadata?.business_id;
 
         if (typeof businessId === "string" && businessId.length > 0) {
-          const { data: isAdmin, error: adminError } =
-            await supabase.rpc("is_current_user_business_admin", {
-              p_business_id: businessId,
-            });
+          const {
+            data: isAdmin,
+            error: adminError,
+          } = await supabase.rpc("is_current_user_business_admin", {
+            p_business_id: businessId,
+          });
 
           if (adminError || isAdmin !== true) {
-            throw new Error("Partner administrator access could not be verified.");
+            throw new Error(
+              "Partner administrator access could not be verified."
+            );
           }
 
           if (active) {
@@ -2271,16 +2292,9 @@ function OwnerGate() {
           return;
         }
 
-        const { data: isOwner, error: ownerError } =
-          await supabase.rpc("is_current_user_business_owner");
-
-        if (ownerError || isOwner !== true) {
-          throw new Error("Platform owner access could not be verified.");
-        }
-
         if (active) {
-          setAuthorized(true);
           setChecking(false);
+          setInvalidAccount(true);
         }
       } catch (error) {
         console.error("Account verification failed:", error);
@@ -2335,12 +2349,12 @@ function OwnerGate() {
     return <InvitationPasswordSetup />;
   }
 
-  if (partnerBusinessId) {
-    return <PartnerDashboard businessId={partnerBusinessId} />;
-  }
-
   if (authorized) {
     return <OwnerDashboard />;
+  }
+
+  if (partnerBusinessId) {
+    return <PartnerDashboard businessId={partnerBusinessId} />;
   }
 
   return <OwnerLogin />;
