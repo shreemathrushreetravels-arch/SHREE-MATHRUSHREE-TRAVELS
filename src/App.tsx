@@ -1146,6 +1146,7 @@ function getWhatsAppAcknowledgement(booking: any) {
 
 <h2 className="owner-dashboard-title">Booking Management</h2>
 <p>Review requests and manage your travel schedule.</p>
+<NotificationCenter />
 
 <details className="owner-admin-tools">
   <summary>Platform Administration</summary>
@@ -1250,7 +1251,11 @@ function getWhatsAppAcknowledgement(booking: any) {
 
         <div className="owner-booking-list">
           {bookings.map((booking) => (
-            <article className="owner-booking-card" key={booking.id}>
+            <article
+  className="owner-booking-card"
+  key={booking.id}
+  id={`booking-${booking.id}`}
+>
               <h2>{booking.customer_name}</h2>
               <p className="owner-booking-reference">
   <strong>Booking reference:</strong>{" "}
@@ -1825,7 +1830,7 @@ function PartnerDashboard({ businessId }: { businessId: string }) {
         <p className="eyebrow">MATHRUSHREE TOURS &amp; TRAVELS</p>
 
         <h1>Partner dashboard</h1>
-
+        <NotificationCenter />
         {business && (
           <>
             <h2>{business.name}</h2>
@@ -2078,7 +2083,11 @@ function PartnerDashboard({ businessId }: { businessId: string }) {
               )}
 
               {bookings.map((booking) => (
-                <article className="owner-booking-card" key={booking.id}>
+                <article
+  className="owner-booking-card"
+  key={booking.id}
+  id={`booking-${booking.id}`}
+>
                   <h3>{booking.customer_name}</h3>
 
                   <p>
@@ -2752,5 +2761,168 @@ function OwnerVehicleFareSettings() {
         </p>
       )}
     </section>
+  );
+}
+
+
+
+type Notification = {
+  id: string;
+  booking_id: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+};
+
+function NotificationCenter() {
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  async function loadNotifications() {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("id, booking_id, title, message, is_read, created_at")
+      .eq("recipient_user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(30);
+
+    if (error) {
+      console.error("Notification loading failed:", error.message);
+    } else {
+      setNotifications(data ?? []);
+    }
+
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    void loadNotifications();
+
+    let channel: ReturnType<typeof supabase.channel>;
+
+    async function subscribe() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) return;
+
+      channel = supabase
+        .channel(`notifications-${user.id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "notifications",
+            filter: `recipient_user_id=eq.${user.id}`,
+          },
+          () => {
+            void loadNotifications();
+          }
+        )
+        .subscribe();
+    }
+
+    void subscribe();
+
+    return () => {
+      if (channel) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, []);
+
+  async function markAsRead(notification: Notification) {
+    if (!notification.is_read) {
+      const { error } = await supabase
+        .from("notifications")
+        .update({ is_read: true })
+        .eq("id", notification.id);
+
+      if (error) {
+        console.error("Marking notification as read failed:", error.message);
+        return;
+      }
+
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === notification.id
+            ? { ...item, is_read: true }
+            : item
+        )
+      );
+    }
+
+    setOpen(false);
+    window.location.hash = `booking-${notification.booking_id}`;
+  }
+
+  const unreadCount = notifications.filter(
+    (notification) => !notification.is_read
+  ).length;
+
+  return (
+    <div className="notification-center">
+      <button
+        type="button"
+        className="notification-toggle"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+      >
+        Notifications
+        {unreadCount > 0 && (
+          <span className="notification-count">{unreadCount}</span>
+        )}
+      </button>
+
+      {open && (
+        <div className="notification-dropdown">
+          <div className="notification-heading">
+            <strong>Notifications</strong>
+            <button
+              type="button"
+              onClick={() => void loadNotifications()}
+            >
+              Refresh
+            </button>
+          </div>
+
+          {loading && <p>Loading notifications...</p>}
+
+          {!loading && notifications.length === 0 && (
+            <p>No notifications yet.</p>
+          )}
+
+          {notifications.map((notification) => (
+            <button
+              type="button"
+              key={notification.id}
+              className={`notification-item ${
+                notification.is_read ? "read" : "unread"
+              }`}
+              onClick={() => void markAsRead(notification)}
+            >
+              <strong>{notification.title}</strong>
+              <span>{notification.message}</span>
+              <small>
+                {new Date(notification.created_at).toLocaleString("en-IN")}
+              </small>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
